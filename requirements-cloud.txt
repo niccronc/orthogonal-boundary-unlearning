@@ -1,0 +1,12 @@
+torch
+torchvision
+torchaudio
+transformers
+datasets
+pandas
+python-dotenv
+accelerate
+bitsandbytes
+flash-attn
+mamba-ssm
+causal-conv1d
