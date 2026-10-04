@@ -57,8 +57,7 @@ bcoa-unlearning/
 │   ├── TRACK_2_SUMMARY.md            # Empirical report: Optimal projection geometry
 │   ├── TRACK_3_SUMMARY.md            # Empirical report: Adaptation Pareto frontier
 │   └── TRACK_4_SUMMARY.md            # Empirical report: Refusal Attenuation & mechanistic audit
-├── scripts/                          # Isolated validation test harnesses
-├── tests/                            # Comprehensive Pytest test suite (22 tests)
+├── tests/                            # Comprehensive Pytest test suite (23 tests)
 └── results/                          # Canonical empirical outputs cited in research reports
 ```
 
