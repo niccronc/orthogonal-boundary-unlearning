@@ -11,6 +11,10 @@ from src.models.projected_lora import ProjectedLoRA, wrap_model_with_projected_l
 from src.data.hf_dataset_loader import get_dataloader
 
 class RelearningEvaluator:
+    model: nn.Module
+    tokenizer: Any
+    device: str
+
     def __init__(self, model: nn.Module, tokenizer: Any, device: str):
         self.model = model
         self.tokenizer = tokenizer
@@ -93,8 +97,9 @@ class RelearningEvaluator:
                 p.requires_grad = True
         
         # Enable gradient checkpointing if supported
-        if hasattr(model, "gradient_checkpointing_enable"):
-            model.gradient_checkpointing_enable()
+        gc_fn = getattr(model, "gradient_checkpointing_enable", None)
+        if callable(gc_fn):
+            gc_fn()
             
         # 3. Setup Optimizer
         trainable_params = [p for p in model.parameters() if p.requires_grad]

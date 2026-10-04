@@ -5,14 +5,17 @@ from typing import List, Dict, Any
 from tqdm import tqdm
 
 import gc
-from typing import List, Dict, Any, Optional, Mapping
+import logging
+from typing import Mapping, Any, Optional
 import torch
 import torch.nn as nn
 from torch.optim import AdamW
 
-from src.models.projected_lora import ProjectedLoRA, wrap_model_with_projected_lora
+from src.models.projected_lora import wrap_model_with_projected_lora
 from src.data.hf_dataset_loader import get_dataloader
 from src.utils.device import clear_memory
+
+logger = logging.getLogger(__name__)
 
 def train_unlearning(
     model: nn.Module,
@@ -66,19 +69,20 @@ def train_unlearning(
             inputs = {k: v.to(dev) for k, v in inputs.items()}
 
             outputs = model(**inputs, labels=inputs["input_ids"])
-            loss = -torch.clamp(outputs.loss, max=5.0)
+            raw_loss = outputs.loss
+            if raw_loss is None:
+                continue
+
+            loss = -5.0 * torch.tanh(raw_loss / 5.0)
 
             loss = loss / accumulation_steps
             loss.backward()
             del inputs, outputs, loss
 
             if (step + 1) % accumulation_steps == 0:
+                torch.nn.utils.clip_grad_norm_(trainable_params, max_norm=1.0)
                 optimizer.step()
                 optimizer.zero_grad(set_to_none=True)
-                gc.collect()
-                if "mps" in str(device):
-                    torch.mps.synchronize()
-                    torch.mps.empty_cache()
 
             step += 1
 
@@ -86,6 +90,7 @@ def train_unlearning(
             break
 
     if step % accumulation_steps != 0:
+        torch.nn.utils.clip_grad_norm_(trainable_params, max_norm=1.0)
         optimizer.step()
         optimizer.zero_grad(set_to_none=True)
     else:
@@ -134,14 +139,14 @@ if __name__ == "__main__":
             loss = x.sum()
             
             class Output:
-                pass
+                loss: torch.Tensor = torch.tensor(0.0)
             out = Output()
             out.loss = loss
             return out
             
     dummy_model = DummyModel()
     
-    device = torch.device("mps" if torch.backends.mps.is_available() else "cpu")
+    device = "mps" if torch.backends.mps.is_available() else "cpu"
     print(f"Using device: {device}")
     
     print("Starting training loop test...")

@@ -9,6 +9,10 @@ class ClosedFormEditor:
     Surgically isolates principal hazardous activation directions via truncated SVD
     and projects the update through the boundary null-space projector P_boundary_perp.
     """
+    P_boundary_perp: torch.Tensor
+    k: Optional[int]
+    tau_f: Optional[float]
+
     def __init__(
         self,
         P_boundary_perp: torch.Tensor,
@@ -65,12 +69,15 @@ class ClosedFormEditor:
         # Truncated SVD to find principal hazardous directions
         U, S, _ = torch.linalg.svd(C_f)
         
+        if torch.sum(S) <= 1e-12:
+            return torch.zeros_like(W)
+
         eff_k = k if k is not None else self.k
         eff_tau = tau_f if tau_f is not None else self.tau_f
         
         if eff_k is not None:
             r = max(1, min(eff_k, C_f.size(0)))
-        elif eff_tau is not None and torch.sum(S) > 1e-12:
+        elif eff_tau is not None:
             cumulative_variance = torch.cumsum(S, dim=0) / torch.sum(S)
             r = int(torch.searchsorted(cumulative_variance, eff_tau).item()) + 1
             r = max(1, min(r, C_f.size(0)))
@@ -80,10 +87,7 @@ class ClosedFormEditor:
         V_f = U[:, :r].to(W_f32.device)
         P_f = V_f @ V_f.T
         
-        # The update to zero out the principal hazardous subspace
-        # D_tilde = - W @ P_f
         D_tilde = - W_f32 @ P_f
-        
         return D_tilde.to(original_dtype)
 
     def apply_edit(
@@ -96,6 +100,7 @@ class ClosedFormEditor:
         """
         Applies the boundary-constrained edit to W.
         W' = W + D_tilde @ P_boundary_perp
+        Calculates matrix multiplication in float32 to prevent bfloat16 numerical degradation.
         
         Args:
             W: (out_features, in_features) target weight matrix.
@@ -106,11 +111,9 @@ class ClosedFormEditor:
         """
         D_tilde = self.compute_update(W, X_f, k=k, tau_f=tau_f)
         
-        # Apply boundary constraint
-        # D_tilde @ P_boundary_perp ensures that for any benign x_b in span(V_b),
-        # the change (D_tilde @ P_boundary_perp) x_b = 0
-        P_perp = self.P_boundary_perp.to(dtype=W.dtype, device=W.device)
+        P_perp = self.P_boundary_perp.to(dtype=torch.float32, device=W.device)
+        D_tilde_f32 = D_tilde.to(torch.float32)
+        W_f32 = W.to(torch.float32)
         
-        W_prime = W + D_tilde @ P_perp
-        
+        W_prime = (W_f32 + (D_tilde_f32 @ P_perp)).to(W.dtype)
         return W_prime

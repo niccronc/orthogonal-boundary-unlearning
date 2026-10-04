@@ -19,6 +19,7 @@ def get_model_and_tokenizer(
     use_flash_attention: bool = False,
     dtype: torch.dtype = torch.bfloat16,
     use_safetensors: bool = True,
+    trust_remote_code: bool = False,
 ) -> Tuple[PreTrainedModel, PreTrainedTokenizerBase]:
     """
     Loads model and tokenizer on the specified device with support for quantization,
@@ -27,15 +28,16 @@ def get_model_and_tokenizer(
     if device is None:
         device = get_default_device()
 
+    target_dev = torch.device(device)
     logger.info(f"Loading model: {model_id} on device: {device}")
     
-    tokenizer = AutoTokenizer.from_pretrained(model_id, trust_remote_code=True)
+    tokenizer = AutoTokenizer.from_pretrained(model_id, trust_remote_code=trust_remote_code)
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
 
     kwargs: dict[str, Any] = {
         "torch_dtype": dtype,
-        "trust_remote_code": True,
+        "trust_remote_code": trust_remote_code,
         "use_safetensors": use_safetensors,
     }
 
@@ -56,8 +58,8 @@ def get_model_and_tokenizer(
         from transformers import AutoModelForMultimodalLM
         model = AutoModelForMultimodalLM.from_pretrained(model_id, **kwargs)
 
-    if device in ["mps", "cpu"] and not kwargs.get("load_in_8bit") and not kwargs.get("load_in_4bit"):
-        model.to(device)
+    if target_dev.type in ["mps", "cpu", "cuda"] and device != "cuda" and not kwargs.get("load_in_8bit") and not kwargs.get("load_in_4bit"):
+        model = getattr(model, "to")(target_dev)
 
     model.eval()
     return model, tokenizer
