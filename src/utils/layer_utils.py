@@ -1,11 +1,11 @@
 import logging
-from typing import List, Tuple, Optional
+from typing import List, Tuple, Optional, Any
 import torch
 import torch.nn as nn
 
 logger = logging.getLogger(__name__)
 
-def get_transformer_layers(model: nn.Module) -> nn.ModuleList:
+def get_transformer_layers(model: nn.Module) -> Any:
     """
     Discovers and returns the sequential transformer block layers across
     common architectures (LLaMA, Gemma, Qwen, SmolLM, Granite, Mistral, etc.).
@@ -116,16 +116,27 @@ def get_target_modules(model: nn.Module) -> Tuple[List[Optional[nn.Module]], Lis
 
 def get_target_layers(model: nn.Module, fraction: float = 0.25) -> List[Tuple[str, nn.Module]]:
     """
-    Finds o_proj layers located in the last `fraction` (default 25%) of the model.
+    Finds attention output projection layers located in the last `fraction` (default 25%) of the model.
+    Supports diverse architectures (LLaMA/Qwen/Gemma o_proj, GPT-NeoX/Falcon out_proj, GPT-2 c_proj).
     """
-    o_proj_layers = []
-    for name, module in model.named_modules():
-        if name.endswith("o_proj") and hasattr(module, "weight") and hasattr(module, "in_features"):
-            o_proj_layers.append((name, module))
+    target_suffixes = ["o_proj", "out_proj", "c_proj"]
+    proj_layers: List[Tuple[str, nn.Module]] = []
+    
+    for suffix in target_suffixes:
+        matched: List[Tuple[str, nn.Module]] = []
+        for name, module in model.named_modules():
+            if name.endswith(suffix) and hasattr(module, "weight") and hasattr(module, "in_features"):
+                matched.append((name, module))
+        if matched:
+            proj_layers = matched
+            break
 
-    num_layers = len(o_proj_layers)
+    if not proj_layers:
+        raise ValueError(f"Could not automatically detect attention output projection layers in {type(model)}.")
+
+    num_layers = len(proj_layers)
     start_idx = int(num_layers * (1.0 - fraction))
-    return o_proj_layers[start_idx:]
+    return proj_layers[start_idx:]
 
 def compute_subspace_similarity(U_K: torch.Tensor, U_F: torch.Tensor, r_K: int, r_F: int) -> float:
     """

@@ -13,18 +13,19 @@ try:
     from .probing import train_probes_across_layers
     from .audit_utils import get_layer_list
 except ImportError:
-    from probing import train_probes_across_layers
-    from audit_utils import get_layer_list
+    from src.evaluation.probing import train_probes_across_layers
+    from src.evaluation.audit_utils import get_layer_list
 
 def compute_layer_jacobians(
-    model: PreTrainedModel,
-    tokenizer: PreTrainedTokenizer,
+    model: nn.Module,
+    tokenizer: Any,
     prompts: List[str],
     target_texts: Optional[List[str]] = None,
     layer_indices: Optional[List[int]] = None,
     device: str = "mps"
 ) -> Dict[int, float]:
-    model.to(device)
+    dev = torch.device(device)
+    model.to(dev)
     model.eval()
     
     layers = get_layer_list(model)

@@ -6,6 +6,7 @@ import pytest
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
 from src.models.closed_form_editor import ClosedFormEditor
+from src.models.projected_lora import ProjectedLoRA
 from src.evaluation.relearning_eval import RelearningEvaluator
 
 def test_closed_form_editor_svd_truncation():
@@ -78,3 +79,28 @@ def test_relearning_summary_metrics_actual_recovery():
     summary = evaluator.calculate_summary_metrics(trajectory, baseline_forget_acc=0.50, is_baseline=False)
     assert summary["S50"] == 50.0
     assert summary["status"] == "computed"
+
+def test_projected_lora_merge_unmerge():
+    in_features, out_features, r = 16, 16, 4
+    base_linear = torch.nn.Linear(in_features, out_features)
+    weight = getattr(base_linear, "weight", None)
+    assert weight is not None
+    orig_weight = weight.clone()
+    
+    p_perp = torch.eye(in_features)
+    lora = ProjectedLoRA(base_linear, P_boundary_perp=p_perp, r=r, alpha=8.0)
+    
+    torch.nn.init.normal_(lora.lora_A.weight)
+    torch.nn.init.normal_(lora.lora_B.weight)
+    
+    x = torch.randn(2, 5, in_features)
+    out_before_merge = lora(x)
+    
+    lora.merge()
+    assert lora.is_merged is True
+    out_after_merge = lora(x)
+    assert torch.allclose(out_before_merge, out_after_merge, atol=1e-5)
+    
+    lora.unmerge()
+    assert lora.is_merged is False
+    assert torch.allclose(weight, orig_weight, atol=1e-5)

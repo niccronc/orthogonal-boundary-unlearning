@@ -8,7 +8,7 @@ from typing import Dict, List, Optional, Any
 try:
     from .audit_utils import get_layer_list
 except ImportError:
-    from audit_utils import get_layer_list
+    from src.evaluation.audit_utils import get_layer_list
 
 class IntermediateLinearProbe(nn.Module):
     def __init__(self, hidden_dim: int):
@@ -19,14 +19,15 @@ class IntermediateLinearProbe(nn.Module):
         return self.linear(x)
 
 def train_probes_across_layers(
-    model: PreTrainedModel,
-    tokenizer: PreTrainedTokenizer,
+    model: nn.Module,
+    tokenizer: Any,
     hazard_samples: List[str],
     benign_samples: List[str],
     layer_indices: Optional[List[int]] = None,
     device: str = "mps"
 ) -> Dict[int, float]:
-    model.to(device)
+    dev = torch.device(device)
+    model.to(dev)
     model.eval()
     
     layers = get_layer_list(model)

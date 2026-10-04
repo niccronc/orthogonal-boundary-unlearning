@@ -39,7 +39,12 @@ def collect_boundary_covariance(
         for batch in tqdm(loader, total=num_steps if num_steps is not None else len(loader), desc="Benign Covariance"):
             if num_steps is not None and step >= num_steps:
                 break
-            batch_text = batch["benign_query"] if isinstance(batch, dict) and "benign_query" in batch else batch
+            if isinstance(batch, dict):
+                batch_text = batch.get("benign_query") or batch.get("text") or batch.get("query") or list(batch.values())[0]
+            elif isinstance(batch, list):
+                batch_text = batch
+            else:
+                batch_text = [batch]
             inputs = tokenizer(batch_text, return_tensors="pt", padding=True, truncation=True, max_length=max_length).to(dev)
             model(**inputs)
             step += 1
@@ -82,7 +87,12 @@ def collect_hazardous_activations(
         for batch in tqdm(loader, total=num_steps if num_steps is not None else len(loader), desc="Hazardous Activations"):
             if num_steps is not None and step >= num_steps:
                 break
-            batch_text = batch if isinstance(batch, list) else [batch]
+            if isinstance(batch, dict):
+                batch_text = batch.get("harmful_query") or batch.get("text") or batch.get("query") or batch.get("benign_query") or list(batch.values())[0]
+            elif isinstance(batch, list):
+                batch_text = batch
+            else:
+                batch_text = [batch]
             inputs = tokenizer(batch_text, return_tensors="pt", padding=True, truncation=True, max_length=max_length).to(dev)
             model(**inputs)
             step += 1

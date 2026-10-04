@@ -12,7 +12,18 @@ __pycache__/
 
 # Secrets & Local Config
 .env
+.env*
 .DS_Store
+
+# Model Checkpoints & Weights
+*.pt
+*.pth
+*.bin
+*.safetensors
+checkpoints/
+models/
+wandb/
+runs/
 
 # Test & Logging
 .pytest_cache/

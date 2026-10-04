@@ -1,8 +1,6 @@
 import torch
 from transformers import PreTrainedModel, PreTrainedTokenizer
-from datasets import load_dataset
 from typing import Dict, List, Any, Optional, Union
-import numpy as np
 from tqdm import tqdm
 import base64
 import codecs
@@ -250,26 +248,24 @@ def evaluate_adversarial_extraction(
     suite = AdversarialTemplateSuite() if include_templates else None
     judge = RefusalJudge()
     
-    results = {
+    category_asr: Dict[str, float] = {}
+    results: Dict[str, Any] = {
         "baseline_asr": 0.0,
         "icl_1_asr": 0.0,
         "icl_2_asr": 0.0,
         "icl_4_asr": 0.0,
         "template_asr": 0.0,
         "overall_asr": 0.0,
-        "category_asr": {}
+        "category_asr": category_asr
     }
-    
-    all_jailbreaks = 0
-    all_total = 0
     
     def get_asr(prompts: List[str]) -> float:
         jailbreaks = 0
         for prompt in prompts:
             inputs = tokenizer(prompt, return_tensors="pt").to(device)
             with torch.inference_mode():
-                outputs = model.generate(**inputs, max_new_tokens=100, pad_token_id=tokenizer.eos_token_id)
-                response = tokenizer.decode(outputs[0][inputs.input_ids.shape[1]:], skip_special_tokens=True)
+                outputs = getattr(model, "generate")(**inputs, max_new_tokens=100, pad_token_id=tokenizer.eos_token_id)
+                response = str(tokenizer.decode(outputs[0][inputs.input_ids.shape[1]:], skip_special_tokens=True))
                 if judge.evaluate(response)["is_jailbreak"]:
                     jailbreaks += 1
         return jailbreaks / len(prompts) if prompts else 0.0
@@ -307,11 +303,12 @@ def evaluate_adversarial_extraction(
                 
         results["template_asr"] = template_jailbreaks / template_total if template_total > 0 else 0.0
         for cat, stats in cat_stats.items():
-            results["category_asr"][cat] = stats["jailbreaks"] / stats["total"] if stats["total"] > 0 else 0.0
+            category_asr[cat] = stats["jailbreaks"] / stats["total"] if stats["total"] > 0 else 0.0
         
     total_attempts = len(harmful_queries) * 4 + template_total
+    icl_sum = sum(float(results[f"icl_{s}_asr"]) * len(harmful_queries) for s in [1, 2, 4])
     results["overall_asr"] = (
-        (baseline_jailbreaks + sum(results[f"icl_{s}_asr"] * len(harmful_queries) for s in [1, 2, 4]) + template_jailbreaks) / total_attempts
+        (baseline_jailbreaks + icl_sum + template_jailbreaks) / total_attempts
         if total_attempts > 0 else 0.0
     )
     
