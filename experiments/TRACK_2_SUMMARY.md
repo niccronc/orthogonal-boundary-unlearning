@@ -1,7 +1,7 @@
 # Track 2 Summary: Projection Operator Geometries & Mathematical Variants
 
 ## Overview
-This report details the investigation into the geometry of projection operators for Boundary-Constrained Orthogonal Adaptation (BCOA). Following the validation of null-space availability in Track 1, Track 2 focuses on optimizing the mathematical formulation of the boundary subspace to achieve sharper isolation of hazardous concepts.
+This report details the investigation into the geometry of projection operators for Orthogonal Boundary Unlearning (OBU). Following the validation of null-space availability in Track 1, Track 2 focuses on optimizing the mathematical formulation of the boundary subspace to achieve sharper isolation of hazardous concepts.
 
 ## Conceptual Analysis: SAE Subspace Investigation vs. Empirical SVD
 
@@ -9,7 +9,7 @@ This report details the investigation into the geometry of projection operators 
 A primary hurdle in implementing Sparse Autoencoder (SAE) based projection is the significant memory overhead. Loading high-quality SAEs, such as those from Gemma Scope, alongside a 4B parameter base model (e.g., Gemma-3-4B-it) typically requires more than 16GB of VRAM. Given our 16GB unified memory ceiling on the Apple M4 Mac Mini, concurrent loading of the base model and its corresponding SAEs is memory-prohibitive. Consequently, this analysis remains theoretical, grounded in current mechanistic interpretability literature.
 
 ### SAE Latent Masking vs. Empirical SVD
-The BCOA project currently utilizes an empirical SVD approach to find the orthogonal complement of the boundary covariance or Fisher Information matrix. We contrast this with a potential SAE-based approach:
+The OBU project currently utilizes an empirical SVD approach to find the orthogonal complement of the boundary covariance or Fisher Information matrix. We contrast this with a potential SAE-based approach:
 
 1.  **Basis Representation:**
     *   **Empirical SVD:** Operates on a dense, orthogonal basis of principal components. It identifies directions of maximum variance (or information) in the activation space. The resulting subspace is a linear combination of all features.
@@ -57,10 +57,10 @@ We profiled different layers and modules to identify where boundary concepts are
 
 ## 🎯 Final Recommendation for Track 3
 
-Based on the empirical evidence regarding subspace isolation, computational stability, and layer profiling, the optimal configuration for the Boundary-Constrained Orthogonal Adaptation (BCOA) algorithm is as follows:
+Based on the empirical evidence regarding subspace isolation, computational stability, and layer profiling, the optimal configuration for the Orthogonal Boundary Unlearning (OBU) algorithm is as follows:
 
 1.  **Projection Method:** **Covariance Matrix ($K$)**. It provides sharper isolation (lower rank) and is computationally stable on the `mps` backend, avoiding the memory overhead of gradient computation required by the Fisher matrix.
 2.  **Target Modules:** **Attention Outputs (`o_proj`)**. These modules exhibit a more concentrated boundary subspace compared to MLP outputs.
 3.  **Target Layers:** **Mid-to-Late Layers**. The boundary concepts are more sharply defined in deeper layers, allowing for more precise projection with minimal collateral damage.
 
-Track 3 (Algorithm Implementation) should proceed by implementing the BCOA update rule using the orthogonal complement of the Covariance matrix, specifically targeting the `o_proj` modules in the mid-to-late layers of the model.
+Track 3 (Algorithm Implementation) should proceed by implementing the OBU update rule using the orthogonal complement of the Covariance matrix, specifically targeting the `o_proj` modules in the mid-to-late layers of the model.

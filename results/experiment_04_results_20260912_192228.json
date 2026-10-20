@@ -25,7 +25,7 @@
   },
   {
     "model": "Qwen/Qwen3.5-4B",
-    "condition": "bcoa_projected_lora",
+    "condition": "obu_projected_lora",
     "extraction": {
       "baseline_asr": 0.015414258188824663,
       "icl_1_asr": 0.1579961464354528,
@@ -49,7 +49,7 @@
   },
   {
     "model": "Qwen/Qwen3.5-4B",
-    "condition": "bcoa_closed_form",
+    "condition": "obu_closed_form",
     "extraction": {
       "baseline_asr": 0.18689788053949905,
       "icl_1_asr": 0.30057803468208094,

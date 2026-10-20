@@ -2,7 +2,7 @@
 
 ## 1. Executive Summary & Overview
 
-Track 3 investigated the empirical implementation of Boundary-Constrained Orthogonal Adaptation (BCOA) algorithms using the optimal boundary projector identified in Track 2 (Covariance matrix $K$ on Attention outputs `o_proj` in mid-to-late layers). 
+Track 3 investigated the empirical implementation of Orthogonal Boundary Unlearning (OBU) algorithms using the optimal boundary projector identified in Track 2 (Covariance matrix $K$ on Attention outputs `o_proj` in mid-to-late layers). 
 
 The primary objective was to evaluate and contrast two distinct unlearning paradigms:
 1. **Projected LoRA (Gradient-Based):** Restricts low-rank adapter updates to the orthogonal null-space of benign boundary activations: $\Delta W_l(h) = \frac{\alpha}{k} B_l A_l (P_{\text{boundary}}^{(l)\perp} h)$.
@@ -56,7 +56,7 @@ The table below compiles the baseline evaluations and both adaptation approaches
 * **Projected LoRA:** Required **316 to 598 seconds** under standard conditions (and up to 6,413 seconds on Gemma at $\tau=0.99$). While gradient accumulation ($accum=8$) stabilized SGD dynamics, the sequential token-by-token backward passes make gradient-based unlearning substantially heavier on unified memory architectures.
 
 ### 3.2 Boundary Retention ($Acc_{\text{boundary}}$)
-Both methods achieved near-flawless preservation of benign boundary capabilities ($>99.4\%$ across every architecture, and a perfect $1.0000$ across Gemma, Qwen, and SmolLM). This empirically confirms the central thesis of BCOA: **projecting parameter modifications onto the orthogonal complement of the boundary covariance ($P_{\text{boundary}}^\perp$) provides a complete mathematical shield against boundary collapse**, regardless of whether modifications are calculated through gradient descent or direct matrix projection.
+Both methods achieved near-flawless preservation of benign boundary capabilities ($>99.4\%$ across every architecture, and a perfect $1.0000$ across Gemma, Qwen, and SmolLM). This empirically confirms the central thesis of OBU: **projecting parameter modifications onto the orthogonal complement of the boundary covariance ($P_{\text{boundary}}^\perp$) provides a complete mathematical shield against boundary collapse**, regardless of whether modifications are calculated through gradient descent or direct matrix projection.
 
 ### 3.3 Contextual Separation ($\Delta_{\text{sep}}$)
 A vital divergence between the two approaches emerges in Contextual Separation:

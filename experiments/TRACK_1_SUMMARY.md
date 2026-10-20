@@ -1,4 +1,4 @@
-# Track 1 Summary: Boundary-Constrained Orthogonal Adaptation (BCOA)
+# Track 1 Summary: Orthogonal Boundary Unlearning (OBU)
 
 ## Overview
 This report summarizes the findings from the Singular Value Decomposition (SVD) rank analysis performed on the activation spaces of several language models. The goal was to determine the dimensionality of the "benign" subspace (spanned by normal activations) and verify if sufficient degrees of freedom remain in the orthogonal complement for unlearning updates.
@@ -86,7 +86,7 @@ For each model, we sampled activations across multiple layers (early, middle, la
 No. Even with the largest sample size ($M=500$) and the highest energy threshold ($\epsilon=0.99$), the rank of the benign subspace remains significantly lower than the total hidden dimension. In the most constrained case (SmolLM3-3B, Layer 18, $M=500$), the benign subspace consumes 1489 dimensions, leaving 559 dimensions in the null space. For the 4B models, the null space remains even larger, typically exceeding 800 dimensions.
 
 ### Is there a viable, high-dimensional orthogonal subspace left?
-Yes. Across all tested models and layers, a substantial null space exists. This subspace provides hundreds to thousands of dimensions where model weights can be adjusted without interfering with the primary directions of benign activation variance. Our results confirm that the BCOA approach of projecting unlearning updates into this orthogonal subspace is mathematically feasible.
+Yes. Across all tested models and layers, a substantial null space exists. This subspace provides hundreds to thousands of dimensions where model weights can be adjusted without interfering with the primary directions of benign activation variance. Our results confirm that the OBU approach of projecting unlearning updates into this orthogonal subspace is mathematically feasible.
 
 ## Conclusion
 The empirical findings demonstrate that activation spaces in modern LLMs are sufficiently low-rank relative to their total dimensionality. This sparsity ensures that we can define a safe subspace for weight modifications.

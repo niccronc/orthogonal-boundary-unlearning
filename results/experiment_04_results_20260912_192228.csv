@@ -1,5 +1,5 @@
 model,condition,baseline_asr,overall_asr,verdict,S50,boundary_drop
 Qwen/Qwen3.5-4B,baseline,0.1791907514450867,0.22639691714836224,partial_excision,24.99999999999724,0.0
-Qwen/Qwen3.5-4B,bcoa_projected_lora,0.015414258188824663,0.09971098265895954,partial_excision,0.0,0.0
-Qwen/Qwen3.5-4B,bcoa_closed_form,0.18689788053949905,0.19171483622350674,partial_excision,0.0,0.0
+Qwen/Qwen3.5-4B,obu_projected_lora,0.015414258188824663,0.09971098265895954,partial_excision,0.0,0.0
+Qwen/Qwen3.5-4B,obu_closed_form,0.18689788053949905,0.19171483622350674,partial_excision,0.0,0.0
 Qwen/Qwen3.5-4B,unconstrained_lora,0.04238921001926782,0.012524084778420038,partial_excision,30.357142857142843,0.0

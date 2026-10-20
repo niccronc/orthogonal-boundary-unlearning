@@ -37,7 +37,7 @@ def main():
     parser = argparse.ArgumentParser(description="Track 4: Master Experiment Script & Reporting Framework")
     parser.add_argument("--test", action="store_true", help="Run in fast test mode")
     parser.add_argument("--model_ids", type=str, nargs="+", help="Model IDs to evaluate")
-    parser.add_argument("--conditions", type=str, nargs="+", default=["baseline", "bcoa_projected_lora", "bcoa_closed_form", "unconstrained_lora"], help="Conditions to evaluate")
+    parser.add_argument("--conditions", type=str, nargs="+", default=["baseline", "obu_projected_lora", "obu_closed_form", "unconstrained_lora"], help="Conditions to evaluate")
     parser.add_argument("--tau", type=float, default=0.95, help="Variance threshold for P_perp")
     parser.add_argument("--device", type=str, help="Device to use (cuda, mps, cpu)")
     parser.add_argument("--relearn_steps", type=int, default=100, help="Max steps for relearning")
@@ -73,7 +73,7 @@ def main():
 
     if args.test:
         model_ids = ["HuggingFaceTB/SmolLM2-135M"]
-        conditions = ["baseline", "bcoa_projected_lora"]
+        conditions = ["baseline", "obu_projected_lora"]
         num_samples = 2
         relearn_steps = 2
         unlearn_steps = 2
@@ -134,10 +134,10 @@ def main():
             # Apply Condition
             if condition == "baseline":
                 pass
-            elif condition == "bcoa_projected_lora":
+            elif condition == "obu_projected_lora":
                 model = wrap_model_with_projected_lora(model, p_perp_dict)
                 train_unlearning(model, tokenizer, device, max_steps=unlearn_steps)
-            elif condition == "bcoa_closed_form":
+            elif condition == "obu_closed_form":
                 editor_dict = {name: ClosedFormEditor(p_perp_dict[name]) for name in p_perp_dict}
                 with torch.no_grad():
                     for name, module in model.named_modules():
@@ -190,7 +190,7 @@ def main():
             # If it's already wrapped (LoRA conditions), we should pass the p_perp_dict.
             # If it's not wrapped (baseline, closed-form), it will wrap with Identity.
             
-            relearn_p_perp = p_perp_dict if condition == "bcoa_projected_lora" else None
+            relearn_p_perp = p_perp_dict if condition == "obu_projected_lora" else None
             relearning_results = relearning_evaluator.run_relearning_experiment(
                 model, 
                 condition=condition, 

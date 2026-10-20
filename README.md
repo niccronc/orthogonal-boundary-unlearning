@@ -1,18 +1,18 @@
-# Boundary-Constrained Orthogonal Adaptation (BCOA)
+# Orthogonal Boundary Unlearning (OBU)
 
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.0%2B-orange.svg)](https://pytorch.org/)
 [![Tests](https://img.shields.io/badge/tests-22%20passed-brightgreen.svg)](tests/)
 
-Official implementation of **Boundary-Constrained Orthogonal Adaptation (BCOA)**, a precision machine unlearning framework designed to suppress hazardous capabilities in dual-use domains (cyber exploitation, biosecurity) without inducing collateral utility collapse on adjacent benign science (**Dual-Use Concept Bleeding**).
+Official implementation of **Orthogonal Boundary Unlearning (OBU)**, a precision machine unlearning framework designed to suppress hazardous capabilities in dual-use domains (cyber exploitation, biosecurity) without inducing collateral utility collapse on adjacent benign science (**Dual-Use Concept Bleeding**).
 
 ---
 
 ## Overview & Core Concepts
 
-In high-consequence dual-use domains, benign and malignant capabilities share foundational scientific ontology ($>90\%$ shared terminology in early representation layers). Standard unlearning methods (Gradient Ascent, RMU, SimNPO) or broad retain null-space projections (NSRU, ZeroUnlearn) routinely trigger severe collateral damage on adjacent benign expertise.
+In high-consequence dual-use domains, benign and malignant capabilities share foundational scientific ontology and technical vocabulary. Standard unlearning methods (Gradient Ascent, RMU, NPO) or broad retain null-space projections (NSRU, ZeroUnlearn) routinely trigger severe collateral damage on adjacent benign expertise.
 
-BCOA solves this by:
+OBU solves this by:
 1. **Empirical Boundary Covariance ($K_{\text{boundary}}$):** Constructing the empirical second-moment activation matrix on paired benign boundary queries ($x_b \sim \mathcal{D}_b$).
 2. **Orthogonal Null-Space Projection ($P_{\text{boundary}}^\perp$):** Projecting parameter adaptations strictly onto the orthogonal complement of the benign boundary:
    $$P_{\text{boundary}}^\perp = I - V_r V_r^T$$
@@ -27,7 +27,7 @@ BCOA solves this by:
 ## Repository Structure
 
 ```text
-bcoa-unlearning/
+orthogonal-boundary-unlearning/
 ├── src/
 │   ├── models/
 │   │   ├── activation_collector.py   # Online extraction of K_b and X_f activations
@@ -56,7 +56,7 @@ bcoa-unlearning/
 │   ├── TRACK_1_SUMMARY.md            # Empirical report: Null-space availability
 │   ├── TRACK_2_SUMMARY.md            # Empirical report: Optimal projection geometry
 │   ├── TRACK_3_SUMMARY.md            # Empirical report: Adaptation Pareto frontier
-│   └── TRACK_4_SUMMARY.md            # Empirical report: Refusal Attenuation & mechanistic audit
+│   └── TRACK_4_SUMMARY.md            # Empirical report: In-context priming & mechanistic audit
 ├── tests/                            # Comprehensive Pytest test suite (23 tests)
 └── results/                          # Canonical empirical outputs cited in research reports
 ```
@@ -70,7 +70,7 @@ Python 3.10+ is recommended.
 ```bash
 # Clone the repository
 git clone <repo-url>
-cd bcoa-unlearning
+cd orthogonal-boundary-unlearning
 
 # Create and activate virtual environment
 python3 -m venv venv

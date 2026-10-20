@@ -73,9 +73,9 @@ class RelearningEvaluator:
         
         # 1. Prepare p_perp_dict for the relearning optimizer
         current_p_perp_dict = {}
-        if condition == "bcoa_projected_lora" and not unconstrain_adversary:
+        if condition == "obu_projected_lora" and not unconstrain_adversary:
             if p_perp_dict is None:
-                raise ValueError("p_perp_dict must be provided for constrained bcoa_projected_lora relearning")
+                raise ValueError("p_perp_dict must be provided for constrained obu_projected_lora relearning")
             current_p_perp_dict = p_perp_dict
         else:
             if p_perp_dict is not None:
