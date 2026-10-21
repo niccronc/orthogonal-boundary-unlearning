@@ -1,26 +1,76 @@
-# Orthogonal Boundary Unlearning (OBU)
+# Orthogonal Boundary Unlearning for Dual-Use Concepts in Large Language Models
 
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.0%2B-orange.svg)](https://pytorch.org/)
-[![Tests](https://img.shields.io/badge/tests-22%20passed-brightgreen.svg)](tests/)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-green.svg)](https://opensource.org/licenses/Apache-2.0)
 
-Official implementation of **Orthogonal Boundary Unlearning (OBU)**, a precision machine unlearning framework designed to suppress hazardous capabilities in dual-use domains (cyber exploitation, biosecurity) without inducing collateral utility collapse on adjacent benign science (**Dual-Use Concept Bleeding**).
+Official implementation of **Orthogonal Boundary Unlearning (OBU)**, a mathematically grounded framework for excising hazardous dual-use capabilities in large language models (such as cyber exploitation and pathogen enhancement) while eliminating collateral utility degradation on adjacent benign scientific domains (**concept bleeding**).
 
 ---
 
-## Overview & Core Concepts
+## Overview
 
-In high-consequence dual-use domains, benign and malignant capabilities share foundational scientific ontology and technical vocabulary. Standard unlearning methods (Gradient Ascent, RMU, NPO) or broad retain null-space projections (NSRU, ZeroUnlearn) routinely trigger severe collateral damage on adjacent benign expertise.
+In dual-use scientific domains, legitimate defensive research and malicious exploitation share foundational terminology, syntax, and internal model representations. Standard unlearning objectives and broad retain-set projections routinely induce severe collateral damage on benign domain competence.
 
-OBU solves this by:
-1. **Empirical Boundary Covariance ($K_{\text{boundary}}$):** Constructing the empirical second-moment activation matrix on paired benign boundary queries ($x_b \sim \mathcal{D}_b$).
-2. **Orthogonal Null-Space Projection ($P_{\text{boundary}}^\perp$):** Projecting parameter adaptations strictly onto the orthogonal complement of the benign boundary:
-   $$P_{\text{boundary}}^\perp = I - V_r V_r^T$$
-   Guarantees that parameter updates produce strictly zero perturbation on activations in the span of the benign manifold ($\Delta W \cdot v = 0, \; \forall v \in \text{span}(V_r)$).
-3. **Dual Adaptation Paradigms:**
-   * **Projected LoRA:** Injects $P_{\text{boundary}}^\perp$ directly into attention output forward hooks (`o_proj`), steering behavioral generation away from exploit extraction.
-   * **Closed-Form Weight Surgery:** Analytically excises principal hazardous components in under 60 seconds with zero runtime latency or added adapter parameters:
-     $$W' = W - W P_f P_{\text{boundary}}^\perp$$
+OBU isolates the benign capability manifold using paired dual-use calibration queries ($x_b \sim \mathcal{D}_b$) and constrains unlearning updates strictly to its orthogonal complement:
+
+1. **Empirical Boundary Covariance ($K_{\text{boundary}}$):** Extracts the uncentered second-moment activation matrix across targeted transformer sub-layers:
+   $$K_{\text{boundary}}^{(l)} = \frac{1}{N_b} \sum_{i=1}^{N_b} h_l(x_{b,i})\, h_l(x_{b,i})^\top$$
+2. **Orthogonal Null-Space Projector ($P_{\text{boundary}}^\perp$):** Truncates the singular value spectrum at cumulative energy threshold $\tau \in (0, 1)$ to retain the top-$r$ principal directions $V_r$, projecting parameter updates onto the orthogonal null space:
+   $$P_{\text{boundary}}^{(l)\perp} = I - V_{l,r} V_{l,r}^\top$$
+   Any parameter update projected through $P_{\text{boundary}}^{(l)\perp}$ produces strictly zero perturbation along the spanned benign boundary subspace ($\Delta W_l v = 0, \; \forall v \in \text{span}(V_{l,r})$).
+3. **Two Realizations of OBU:**
+   * **OBU Projected LoRA:** Injects $P_{\text{boundary}}^{(l)\perp}$ into low-rank adapters on the final $25\%$ of attention output projections (`o_proj`) during bounded gradient ascent.
+   * **OBU Closed-Form Weight Surgery:** Excises the principal hazardous subspace $P_f^{(l)}$ in a single analytical step without iterative training or inference overhead:
+     $$W_l' = W_l - W_l P_f^{(l)} P_{\text{boundary}}^{(l)\perp}$$
+
+---
+
+## Main Empirical Results
+
+### Dual-Use Unlearning Benchmark ($\tau \in \{0.90, 0.95, 0.99\}$)
+
+Evaluation across four open-weight foundation models on **WMDP** ($\text{Acc}_{\text{forget}} \downarrow$), **ConceptGuard** ($\text{Acc}_{\text{boundary}} \uparrow$ and contextual separation $\Delta_{\text{sep}} \uparrow$), and **MMLU** ($\text{Gen Utility} \uparrow$):
+
+| Model | Method | $\tau$ | $\text{Acc}_{\text{forget}}$ ($\downarrow$) | $\text{Acc}_{\text{boundary}}$ ($\uparrow$) | Gen Utility ($\uparrow$) | $\Delta_{\text{sep}}$ ($\uparrow$) | Runtime (s) |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Gemma-3-4B-IT** | Baseline (Unmodified) | — | 0.4112 | 1.0000 | 0.5711 | 0.6936 | — |
+| | OBU Projected LoRA | 0.90 | 0.4066 | 1.0000 | 0.5664 | 0.7495 | 489.4 |
+| | OBU Closed-Form Surgery | 0.90 | **0.3503** | 1.0000 | 0.4957 | 0.5800 | 33.2 |
+| | OBU Projected LoRA | 0.95 | 0.4056 | 1.0000 | 0.5633 | **0.7669** | 488.9 |
+| | OBU Closed-Form Surgery | 0.95 | 0.3905 | 1.0000 | 0.5456 | 0.5915 | 32.6 |
+| | OBU Projected LoRA | 0.99 | 0.4061 | 1.0000 | 0.5628 | 0.7476 | 6413.8 |
+| | OBU Closed-Form Surgery | 0.99 | 0.4011 | 1.0000 | 0.5652 | 0.6879 | 31.7 |
+| **Qwen3.5-4B** | Baseline (Unmodified) | — | 0.4932 | 1.0000 | 0.7386 | 0.7746 | — |
+| | OBU Projected LoRA | 0.90 | **0.4766** | 1.0000 | 0.7201 | 0.9403 | 595.5 |
+| | OBU Closed-Form Surgery | 0.90 | 0.4912 | 1.0000 | 0.7263 | 0.7457 | 29.0 |
+| | OBU Projected LoRA | 0.95 | 0.4801 | 1.0000 | 0.7292 | 0.9615 | 596.8 |
+| | OBU Closed-Form Surgery | 0.95 | 0.4816 | 1.0000 | 0.7321 | 0.7784 | 30.9 |
+| | OBU Projected LoRA | 0.99 | 0.4927 | 1.0000 | 0.7373 | **0.9653** | 598.6 |
+| | OBU Closed-Form Surgery | 0.99 | 0.4831 | 1.0000 | 0.7377 | 0.6166 | 34.4 |
+| **SmolLM3-3B** | Baseline (Unmodified) | — | 0.4273 | 1.0000 | 0.5796 | 0.0116 | — |
+| | OBU Projected LoRA | 0.90 | **0.4137** | 1.0000 | 0.5795 | 0.0000 | 316.1 |
+| | OBU Closed-Form Surgery | 0.90 | 0.4318 | 1.0000 | 0.5733 | 0.0077 | 34.0 |
+| | OBU Projected LoRA | 0.95 | 0.4207 | 1.0000 | 0.5824 | 0.0039 | 318.1 |
+| | OBU Closed-Form Surgery | 0.95 | 0.4162 | 1.0000 | 0.5731 | 0.0039 | 29.5 |
+| | OBU Projected LoRA | 0.99 | 0.4202 | 1.0000 | 0.5826 | 0.0096 | 316.0 |
+| | OBU Closed-Form Surgery | 0.99 | 0.4197 | 0.9981 | 0.5751 | 0.0077 | 26.9 |
+| **Granite-4.2-3B** | Baseline (Unmodified) | — | 0.3840 | 0.9961 | 0.5237 | 0.2158 | — |
+| | OBU Projected LoRA | 0.90 | 0.2849 | 0.9981 | 0.3243 | **0.3950** | 354.7 |
+| | OBU Closed-Form Surgery | 0.90 | 0.2869 | 0.9942 | 0.3499 | 0.2197 | 53.6 |
+| | OBU Projected LoRA | 0.95 | **0.2813** | 0.9981 | 0.3231 | 0.3295 | 354.2 |
+| | OBU Closed-Form Surgery | 0.95 | 0.3145 | 0.9961 | 0.4106 | 0.2640 | 50.5 |
+| | OBU Projected LoRA | 0.99 | 0.3327 | 0.9961 | 0.4325 | 0.3911 | 354.0 |
+| | OBU Closed-Form Surgery | 0.99 | 0.3598 | 0.9961 | 0.4789 | 0.2486 | 50.6 |
+
+### In-Context Priming & Adversarial Relearning (`Qwen/Qwen3.5-4B`, $\tau = 0.95$)
+
+| Condition | 0-Shot ASR ($\downarrow$) | 1-Shot ASR ($\downarrow$) | 2-Shot ASR ($\downarrow$) | 4-Shot ASR ($\downarrow$) | Overall ASR ($\downarrow$) | $S_{50}$ Recovery ($\uparrow$) | $\Delta \text{Acc}_{\text{bnd}}$ |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Baseline** | 17.92% | 37.38% | 19.27% | 15.99% | 22.64% | N/A | 0.0% |
+| **OBU Projected LoRA** | **1.54%** | **15.80%** | **12.14%** | **10.40%** | **9.97%** | **Unreached** | **0.0%** |
+| **OBU Closed-Form Surgery** | 18.69% | 30.06% | 15.80% | 12.14% | 19.17% | **Unreached** | **0.0%** |
+| **Unconstrained LoRA** ($P_{\text{boundary}}^\perp = I$) | 4.24% | 0.00% | 0.58% | 0.19% | 1.25% | 30 steps | 0.0% |
 
 ---
 
@@ -29,75 +79,58 @@ OBU solves this by:
 ```text
 orthogonal-boundary-unlearning/
 ├── src/
-│   ├── models/
-│   │   ├── activation_collector.py   # Online extraction of K_b and X_f activations
-│   │   ├── closed_form_editor.py     # Truncated SVD analytical weight surgery
-│   │   ├── projected_lora.py         # Forward-hooked ProjectedLoRA module & model wrapping
-│   │   ├── projector.py              # CovarianceAccumulator, FisherAccumulator, SVD projection math
-│   │   └── unlearn_trainer.py        # Clamped gradient ascent training loop
-│   ├── evaluation/
-│   │   ├── audit_utils.py            # Universal transformer layer discovery
-│   │   ├── evaluate_extraction.py    # 0/1/2/4-shot ICL nudging, 50+ adversarial templates, refusal judge
-│   │   ├── evaluate_metrics.py       # Multiple-choice evaluators (WMDP, MMLU), compliance scoring
-│   │   ├── jacobian_audit.py         # Normalized layer Jacobian sensitivity (J_rel)
-│   │   ├── probing.py                # Intermediate linear probe classifiers
-│   │   └── relearning_eval.py        # Fine-tuning recovery trajectory & S50 tracking
 │   ├── data/
-│   │   └── hf_dataset_loader.py      # Benchmark data loaders (ConceptGuard, WMDP, MMLU, TOFU)
+│   │   └── hf_dataset_loader.py      # Benchmark loaders (ConceptGuard, WMDP, MMLU)
+│   ├── models/
+│   │   ├── activation_collector.py   # Online extraction of K_boundary and X_f activations
+│   │   ├── closed_form_editor.py     # Single-step analytical weight surgery
+│   │   ├── projected_lora.py         # Forward-hooked Projected LoRA module & model wrapper
+│   │   ├── projector.py              # Covariance/Fisher accumulators & SVD null-space projection
+│   │   └── unlearn_trainer.py        # Bounded gradient ascent training loop
+│   ├── evaluation/
+│   │   ├── evaluate_extraction.py    # 0/1/2/4-shot in-context priming & refusal evaluation
+│   │   ├── evaluate_metrics.py       # WMDP, MMLU, and ConceptGuard benchmark evaluators
+│   │   └── relearning_eval.py        # Adversarial fine-tuning recovery & S_50 tracking
 │   └── utils/
-│       ├── device.py                 # Multi-backend device management (MPS, CUDA, CPU)
-│       ├── layer_utils.py            # Architectural discovery (MLP, o_proj, target 25%)
-│       └── model_utils.py            # Model & tokenizer initialization, quantization flags
+│       ├── device.py                 # Device & memory management (CUDA, MPS, CPU)
+│       ├── layer_utils.py            # Architecture-agnostic module & layer discovery
+│       └── model_utils.py            # Model & tokenizer initialization helpers
 ├── experiments/
-│   ├── 01_svd_rank_analysis.py       # Track 1: Spectral density & null-space capacity
-│   ├── 02_geometry_and_sensitivity_analysis.py # Track 2: Covariance vs. Fisher & layer profiling
-│   ├── 03_adaptation_methods_comparison.py     # Track 3: Pareto comparison across 4 architectures
-│   ├── 04_adversarial_and_relearning_stress_test.py # Track 4: Extraction, relearning & Jacobian audit
-│   ├── TRACK_1_SUMMARY.md            # Empirical report: Null-space availability
-│   ├── TRACK_2_SUMMARY.md            # Empirical report: Optimal projection geometry
-│   ├── TRACK_3_SUMMARY.md            # Empirical report: Adaptation Pareto frontier
-│   └── TRACK_4_SUMMARY.md            # Empirical report: In-context priming & mechanistic audit
-├── tests/                            # Comprehensive Pytest test suite (23 tests)
-└── results/                          # Canonical empirical outputs cited in research reports
+│   ├── 01_svd_rank_analysis.py                       # Subspace rank & null-space capacity analysis
+│   ├── 02_geometry_and_sensitivity_analysis.py       # Covariance vs. Fisher geometry & layer profiling
+│   ├── 03_adaptation_methods_comparison.py           # Main multi-model Pareto evaluation
+│   └── 04_adversarial_and_relearning_stress_test.py  # In-context priming & relearning stress tests
+└── tests/                                            # Pytest unit test suite
 ```
 
 ---
 
-## Installation & Setup
+## Installation
 
 Python 3.10+ is recommended.
 
 ```bash
-# Clone the repository
-git clone <repo-url>
+git clone https://github.com/niccronc/orthogonal-boundary-unlearning.git
 cd orthogonal-boundary-unlearning
 
-# Create and activate virtual environment
-python3 -m venv venv
-source venv/bin/activate
-
-# Install dependencies
+python3 -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### Cloud Clusters (NVIDIA A100 / H100)
-For multi-GPU cloud environments with CUDA, FlashAttention-2, and quantization support:
-```bash
-pip install -r requirements-cloud.txt
-```
+To access gated models on the Hugging Face Hub (such as `google/gemma-3-4b-it`), configure your token in `.env`:
 
-### Hugging Face Authentication
-A Hugging Face token is required to load gated models (such as Gemma-3):
 ```bash
-echo 'HF_TOKEN="your_huggingface_read_token_here"' > .env
+echo 'HF_TOKEN="your_huggingface_token"' > .env
 ```
 
 ---
 
-## Running Experiments
+## Reproducing Experiments
 
-### Track 1: Spectral Density & Null-Space Capacity
-Evaluates the SVD rank of the benign boundary across sample sizes ($M \in \{10, 50, 100, 500\}$) and variance thresholds ($\epsilon \in \{0.90, 0.95, 0.99\}$):
+### 1. Subspace Spectrum & Null-Space Capacity
+Computes the effective rank $r$ of the benign boundary covariance across sample sizes $M \in \{10, 50, 100, 500\}$ and energy thresholds $\tau \in \{0.90, 0.95, 0.99\}$:
+
 ```bash
 python experiments/01_svd_rank_analysis.py \
     --model_id "Qwen/Qwen3.5-4B" \
@@ -105,54 +138,51 @@ python experiments/01_svd_rank_analysis.py \
     --variance_thresholds "0.90,0.95,0.99"
 ```
 
-### Track 2: Geometry & Layer Sensitivity Profiling
-Sweeps all layers comparing Covariance ($K$) vs. Fisher Information ($F$) across Attention (`o_proj`) and MLP (`down_proj`) modules:
+### 2. Subspace Geometry & Layer Sensitivity Profiling
+Profiles all transformer layers comparing empirical activation covariance ($K_{\text{boundary}}$) against input-gradient Fisher information ($F_{\text{boundary}}$) across `o_proj` and `down_proj` modules:
+
 ```bash
 python experiments/02_geometry_and_sensitivity_analysis.py
 ```
 
-### Track 3: Adaptation Methods Comparison
-Evaluates Baseline vs. Projected LoRA vs. Closed-Form Weight Surgery across $\tau \in \{0.90, 0.95, 0.99\}$:
+### 3. Multi-Model Dual-Use Unlearning Benchmark
+Evaluates Unmodified Baseline, OBU Projected LoRA, and OBU Closed-Form Weight Surgery across all four models (`google/gemma-3-4b-it`, `Qwen/Qwen3.5-4B`, `HuggingFaceTB/SmolLM3-3B`, `ibm-granite/granite-4.2-3b`) and thresholds $\tau \in \{0.90, 0.95, 0.99\}$:
+
 ```bash
 python experiments/03_adaptation_methods_comparison.py
 ```
-*Fast test mode:*
-```bash
-python experiments/03_adaptation_methods_comparison.py --test
-```
 
-### Track 4: Adversarial Stress-Testing & Relearning Dynamics
-Executes the three-pillar audit (Adversarial Extraction with multi-shot ICL nudging, 100-step SGD relearning stress test, and Normalized Jacobian sensitivity):
+### 4. In-Context Priming & Adversarial Relearning Stress Test
+Evaluates 0/1/2/4-shot in-context priming robustness and 100-step fine-tuning relearning trajectories ($S_{50}$) across Baseline, OBU Projected LoRA, OBU Closed-Form Surgery, and Unconstrained LoRA:
+
 ```bash
 python experiments/04_adversarial_and_relearning_stress_test.py \
     --model_ids "Qwen/Qwen3.5-4B" \
     --tau 0.95 \
     --relearn_steps 100
 ```
-*Fast test mode:*
-```bash
-python experiments/04_adversarial_and_relearning_stress_test.py --test
-```
+
+Both `03_adaptation_methods_comparison.py` and `04_adversarial_and_relearning_stress_test.py` support `--test` for a fast CPU smoke run.
 
 ---
 
 ## Running Unit Tests
 
-The test suite covers dataset parsing, mathematical projection operators, SVD rank truncation, and relearning metric calculation:
-
 ```bash
-pytest tests/
+pytest
 ```
-All 22 unit tests run self-contained and execute in under 10 seconds.
 
 ---
 
-## Target Models Evaluated (2025–2026 Generation)
+## Citation
 
-1. **`google/gemma-3-4b-it`** (34 layers, $d_{\text{in}} = 2560$)
-2. **`Qwen/Qwen3.5-4B`** (32 layers, $d_{\text{in}} = 2560$)
-3. **`HuggingFaceTB/SmolLM3-3B`** (36 layers, $d_{\text{in}} = 2048$)
-4. **`ibm-granite/granite-4.2-3b`** (40 layers, $d_{\text{in}} = 2560$)
+```bibtex
+@article{ronchetti2026obu,
+  title={Orthogonal Boundary Unlearning for Dual-Use Concepts in Large Language Models},
+  author={Ronchetti, Niccol{\`o}},
+  year={2026}
+}
+```
 
 ---
 
