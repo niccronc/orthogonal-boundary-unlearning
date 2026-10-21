@@ -1,0 +1,43 @@
+# Python environments
+.venv
+venv
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Tooling & Indexing
+.codegraph
+.codegraph/
+
+# Secrets & Local Config
+.env
+.env*
+.DS_Store
+
+# Model Checkpoints & Weights
+*.pt
+*.pth
+*.bin
+*.safetensors
+checkpoints/
+models/
+wandb/
+runs/
+
+# Test, Logging & Experiment Outputs
+.pytest_cache/
+*.log
+results/
+
+# Paper Drafting, Plans & Manuscript
+docs/
+paper/
+plan/
+paper_state.json
+
+# Developer Sanity-Check Scripts
+scripts/
+
+# OpenCode & Sessions
+.omo/
