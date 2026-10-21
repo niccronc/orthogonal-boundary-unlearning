@@ -25,10 +25,10 @@ models/
 wandb/
 runs/
 
-# Test & Logging
+# Test, Logging & Experiment Outputs
 .pytest_cache/
 *.log
-results/*.tmp
+results/
 
 # Paper Drafting, Plans & Manuscript
 docs/
