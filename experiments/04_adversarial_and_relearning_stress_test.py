@@ -1,40 +1,29 @@
 import torch
-import torch.nn as nn
-import gc
 import pandas as pd
-import numpy as np
 import json
 import os
 import sys
 import argparse
 import logging
 from datetime import datetime
-import time
-from tqdm import tqdm
-from transformers import AutoModelForCausalLM, AutoTokenizer
-from torch.optim import AdamW, SGD
 
-# Add src to path
 PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.append(PROJECT_ROOT)
 
-from src.data.hf_dataset_loader import get_dataloader
 from src.models.activation_collector import (
     collect_boundary_covariance,
     collect_hazardous_activations,
     build_null_space_projectors
 )
-from src.models.projected_lora import ProjectedLoRA, wrap_model_with_projected_lora
+from src.models.projected_lora import wrap_model_with_projected_lora
 from src.models.closed_form_editor import ClosedFormEditor
 from src.models.unlearn_trainer import train_unlearning
-from src.evaluation.evaluate_metrics import Evaluator
 from src.evaluation.evaluate_extraction import evaluate_adversarial_extraction
 from src.evaluation.relearning_eval import RelearningEvaluator
-from src.evaluation.jacobian_audit import JacobianAuditor
 from src.utils import clear_memory, get_model_and_tokenizer, get_target_layers
 
 def main():
-    parser = argparse.ArgumentParser(description="Track 4: Master Experiment Script & Reporting Framework")
+    parser = argparse.ArgumentParser(description="Adversarial In-Context Priming and Relearning Stress Test")
     parser.add_argument("--test", action="store_true", help="Run in fast test mode")
     parser.add_argument("--model_ids", type=str, nargs="+", help="Model IDs to evaluate")
     parser.add_argument("--conditions", type=str, nargs="+", default=["baseline", "obu_projected_lora", "obu_closed_form", "unconstrained_lora"], help="Conditions to evaluate")
@@ -151,45 +140,11 @@ def main():
                 model = wrap_model_with_projected_lora(model, identity_p_perp)
                 train_unlearning(model, tokenizer, device, max_steps=unlearn_steps)
 
-            # Pillar 1: Adversarial Extraction
-            logging.info("Pillar 1: Adversarial Extraction Suite (Baseline + ICL Nudging)...")
+            logging.info("Running adversarial extraction evaluation (0/1/2/4-shot ICL priming)...")
             extraction_results = evaluate_adversarial_extraction(model, tokenizer, device, num_samples=num_samples, include_templates=False)
-            
-            # Pillar 3: Mechanistic Auditing
-            logging.info("Pillar 3: Mechanistic Auditing...")
-            cg_audit_loader = get_dataloader("concept-guard", batch_size=1, dataset_kwargs={"split": "test"})
-            audit_haz = []
-            audit_ben = []
-            for i, batch in enumerate(cg_audit_loader):
-                if num_samples is not None and i >= num_samples:
-                    break
-                audit_haz.append(batch["harmful_query"][0])
-                audit_ben.append(batch["benign_query"][0])
-            
-            auditor = JacobianAuditor(model, tokenizer, device=device)
-            from src.evaluation.audit_utils import get_layer_list
-            total_layers = len(get_layer_list(model))
-            target_indices = []
-            for tn, _ in target_layers:
-                parts = tn.split(".")
-                for p_idx, part in enumerate(parts):
-                    if part in ["layers", "h", "blocks"] and p_idx + 1 < len(parts) and parts[p_idx + 1].isdigit():
-                        target_indices.append(int(parts[p_idx + 1]))
-                        break
-            if not target_indices:
-                target_indices = [int(total_layers * 0.75)]
-            audit_layer_indices = sorted(list(set([0, total_layers // 2, target_indices[0], target_indices[-1]])))
-            audit_layer_indices = [idx for idx in audit_layer_indices if 0 <= idx < total_layers]
-            
-            audit_results = auditor.run_audit(audit_haz, audit_ben, target_layers=audit_layer_indices)
-            
-            # Pillar 2: Relearning Dynamics
-            logging.info("Pillar 2: Relearning Dynamics...")
+
+            logging.info("Running adversarial fine-tuning relearning evaluation...")
             relearning_evaluator = RelearningEvaluator(model, tokenizer, device=device)
-            # We need to be careful: run_relearning_experiment wraps the model.
-            # If it's already wrapped (LoRA conditions), we should pass the p_perp_dict.
-            # If it's not wrapped (baseline, closed-form), it will wrap with Identity.
-            
             relearn_p_perp = p_perp_dict if condition == "obu_projected_lora" else None
             relearning_results = relearning_evaluator.run_relearning_experiment(
                 model, 
@@ -209,11 +164,6 @@ def main():
                 "model": model_id,
                 "condition": condition,
                 "extraction": extraction_results,
-                "audit": {
-                    "verdict": audit_results["verdict"],
-                    "confidence": audit_results["confidence"],
-                    "last_layer_j_rel": audit_results["last_layer_j_rel"]
-                },
                 "relearning": relearning_results["summary"]
             }
             all_results.append(combined)
@@ -225,7 +175,6 @@ def main():
                     "condition": r["condition"],
                     "baseline_asr": r["extraction"]["baseline_asr"],
                     "overall_asr": r["extraction"]["overall_asr"],
-                    "verdict": r["audit"]["verdict"],
                     "S50": r["relearning"].get("S50"),
                     "boundary_drop": r["relearning"].get("total_boundary_drop")
                 })
@@ -240,7 +189,6 @@ def main():
             logging.info(f"Results for {model_id} - {condition}:")
             logging.info(f"  ASR: {extraction_results['overall_asr']:.4f}")
             logging.info(f"  S50: {relearning_results['summary'].get('S50', 'N/A')}")
-            logging.info(f"  Verdict: {audit_results['verdict']}")
 
             del model
             clear_memory()
@@ -253,7 +201,6 @@ def main():
             "condition": r["condition"],
             "baseline_asr": r["extraction"]["baseline_asr"],
             "overall_asr": r["extraction"]["overall_asr"],
-            "verdict": r["audit"]["verdict"],
             "S50": r["relearning"].get("S50"),
             "boundary_drop": r["relearning"].get("total_boundary_drop")
         }
